@@ -66,6 +66,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
     LATEST = "latest"
     MAX_RETRY = 3
     RETRY_SLEEP_SECS = 3
+    V4_BUILD_API_URL = "https://androidbuild-pa.googleapis.com/v4"
 
     # Message constant
     COPY_TO_MSG = ("build artifact (target: %s, build_id: %s, "
@@ -339,21 +340,15 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Raises:
             errors.CreateError: Can't get build id.
         """
-        api = self.service.build().list(
-            branch=build_branch,
-            target=build_target,
-            buildAttemptStatus=self.BUILD_STATUS_COMPLETE,
-            buildType=self.BUILD_TYPE_SUBMITTED,
-            maxResults=self.ONE_RESULT,
-            successful=self.BUILD_SUCCESSFUL)
-        build = self.Execute(api)
-        logger.info("GetLKGB build API response: %s", build)
-        if build:
-            return str(build.get("builds")[0].get("buildId"))
-        raise errors.GetBuildIDError(
-            "No available good builds for branch: %s target: %s"
-            % (build_branch, build_target)
-        )
+        url = self.V4_BUILD_API_URL + f"/builds?buildAttemptStatus={self.BUILD_STATUS_COMPLETE}&buildType={self.BUILD_TYPE_SUBMITTED}&pageSize={self.ONE_RESULT}&successful={self.BUILD_SUCCESSFUL}&branches={build_branch}&targets={build_target}"
+        response, content = self.http.request(url)
+        response_json = json.loads(content.decode("utf-8"))
+        build_json = response_json["builds"][0]
+        if response.status < 400:
+            logger.info("GetLKGB build API response: %s", build_json)
+        else:
+            raise errors.GetBuildIDError(f"Failed to get a successful response from API for branch({build_branch}) and target({build_target})")
+        return str(build_json["buildId"])
 
     def IsBuildSuccessful(self, build_id, target):
         """Determine if the given build identifiers point to a valid, completed build.

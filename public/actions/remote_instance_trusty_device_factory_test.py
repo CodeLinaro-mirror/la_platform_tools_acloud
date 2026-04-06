@@ -137,6 +137,7 @@ class RemoteInstanceDeviceFactoryTest(driver_test_lib.BaseDriverTest):
             avd_spec_remote_img)
         mock_ssh = mock.Mock()
         factory_remote_img._ssh = mock_ssh
+        factory_remote_img._compute_client.build_api.GetLKGB = mock.MagicMock(return_value=["123", "456", "789"])
 
         temp_file_mock = mock.MagicMock()
         temp_file_mock.__enter__.return_value.name = fake_tmp_path

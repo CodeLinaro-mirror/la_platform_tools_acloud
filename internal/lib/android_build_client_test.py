@@ -149,21 +149,12 @@ class AndroidBuildClientTest(driver_test_lib.BaseDriverTest):
 
     def testGetLKGB(self):
         """Test GetLKGB."""
-        build_info = {"nextPageToken":"Test", "builds": [{"buildId": "3950000"}]}
-        mock_api = mock.MagicMock()
-        mock_build = mock.MagicMock()
-        mock_build.list.return_value = mock_api
-        self.client._service.build = mock.MagicMock(return_value=mock_build)
-        mock_api.execute = mock.MagicMock(return_value=build_info)
+        mock_response = mock.MagicMock()
+        mock_response.status = 200
+        mock_content = f"{{\"builds\":[{{\"buildId\":{self.BUILD_ID}}}]}}".encode()
+        self.client.http.request = mock.MagicMock(return_value=(mock_response, mock_content))
         build_id = self.client.GetLKGB(self.BUILD_TARGET, self.BUILD_BRANCH)
-        mock_build.list.assert_called_once_with(
-            target=self.BUILD_TARGET,
-            branch=self.BUILD_BRANCH,
-            buildAttemptStatus=self.client.BUILD_STATUS_COMPLETE,
-            buildType=self.client.BUILD_TYPE_SUBMITTED,
-            maxResults=self.client.ONE_RESULT,
-            successful=self.client.BUILD_SUCCESSFUL)
-        self.assertEqual(build_id, build_info.get("builds")[0].get("buildId"))
+        self.assertEqual(build_id, str(self.BUILD_ID))
 
     def testGetFetchBuildArgs(self):
         """Test GetFetchBuildArgs."""
