@@ -318,15 +318,9 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         """Get a valid build id for all GKI targets."""
         build_client = self._compute_client.build_api
 
-        def IsBuildSuccessful(build_id, target):
-            req = build_client.service.build().get(
-                buildId=build_id, target=target
-            )
-            return (build_client.Execute(req) or {}).get("buildAttemptStatus") == "complete"
-
         for candidate_build_id in sorted(set(build_id_list)):
             is_valid = all(
-                IsBuildSuccessful(candidate_build_id, target) for target in gki_build_targets
+                build_client.IsBuildSuccessful(candidate_build_id, target) for target in gki_build_targets
             )
             if is_valid:
                 logger.debug(

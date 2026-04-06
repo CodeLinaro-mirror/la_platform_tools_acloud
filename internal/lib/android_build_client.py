@@ -355,6 +355,19 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             % (build_branch, build_target)
         )
 
+    def IsBuildSuccessful(self, build_id, target):
+        """Determine if the given build identifiers point to a valid, completed build.
+
+        Args:
+            build_id: build identifier
+            target: build target name
+
+        Returns:
+            A boolean signaling if the build is valid and completed.
+        """
+        request = self.service.build().get(buildId=build_id, target=target)
+        return (self.Execute(request) or {}).get("buildAttemptStatus") == "complete"
+
     def GetBuildInfo(self, build_target, build_id, branch):
         """Get build info namedtuple.
 
