@@ -295,6 +295,26 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         build_json = self._GetBuildJson(build_id, build_target)
         return build_json["branch"] if "branch" in build_json else ""
 
+    def _GetLatestGreenBuildJson(self, build_branch, build_target):
+        """Retrieves the JSON details for the latest green build available from the given branch and target.
+
+        Args:
+            build_branch: String, git branch name, e.g. "aosp-main"
+            build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
+
+        Returns:
+            Python object based on the JSON returned from the Build API.
+        """
+        url = self.V4_BUILD_API_URL + f"/builds?buildAttemptStatus={self.BUILD_STATUS_COMPLETE}&buildType={self.BUILD_TYPE_SUBMITTED}&pageSize={self.ONE_RESULT}&successful={self.BUILD_SUCCESSFUL}&branches={build_branch}&targets={build_target}"
+        response, content = self.http.request(url)
+        response_json = json.loads(content.decode("utf-8"))
+        build_json = response_json["builds"][0]
+        if response.status < 400:
+            logger.info("Retrieving LKGB build API response: %s", build_json)
+        else:
+            raise errors.GetBuildJsonError(f"Failed to get a successful response from API for branch({build_branch}) and target({build_target})")
+        return build_json
+
     def GetLKGB(self, build_target, build_branch):
         """Get latest successful build id.
 
@@ -312,14 +332,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Raises:
             errors.CreateError: Can't get build id.
         """
-        url = self.V4_BUILD_API_URL + f"/builds?buildAttemptStatus={self.BUILD_STATUS_COMPLETE}&buildType={self.BUILD_TYPE_SUBMITTED}&pageSize={self.ONE_RESULT}&successful={self.BUILD_SUCCESSFUL}&branches={build_branch}&targets={build_target}"
-        response, content = self.http.request(url)
-        response_json = json.loads(content.decode("utf-8"))
-        build_json = response_json["builds"][0]
-        if response.status < 400:
-            logger.info("GetLKGB build API response: %s", build_json)
-        else:
-            raise errors.GetBuildIDError(f"Failed to get a successful response from API for branch({build_branch}) and target({build_target})")
+        build_json = self._GetLatestGreenBuildJson(build_branch, build_target)
         return str(build_json["buildId"])
 
     def IsBuildSuccessful(self, build_id, target):
@@ -355,23 +368,15 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         """
         if build_id and build_id != self.LATEST:
             # Get build from build_id and build_target
-            api = self.service.build().get(buildId=build_id,
-                                           target=build_target)
-            build = self.Execute(api) or {}
+            build_json = self._GetBuildJson(build_id, build_target)
         elif branch:
             # Get last green build in the branch
-            api = self.service.build().list(
-                branch=branch,
-                target=build_target,
-                successful=True,
-                maxResults=1,
-                buildType="submitted")
-            builds = self.Execute(api).get("builds", [])
-            build = builds[0] if builds else {}
+            build_json = self._GetLatestGreenBuildJson(branch, build_target)
         else:
-            build = {}
+            build_json = {}
 
-        build_id = build.get("buildId")
+        build_id = build_json["buildId"] if "buildId" in build_json else None
         build_target = build_target if build_id else None
-        return BuildInfo(build.get("branch"), build_id, build_target,
-                         build.get("releaseCandidateName"))
+        branch = build_json["branch"] if "branch" in build_json else None
+        release_candidate_name = build_json["releaseCandidateName"] if "releaseCandidateName" in build_json else None
+        return BuildInfo(branch, build_id, build_target, release_candidate_name)
