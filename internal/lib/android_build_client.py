@@ -193,17 +193,6 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
 
         return fetch_cvd_args
 
-    def GetFetcherVersion(self, is_arm_version=False):
-        """Get fetch_cvd build id from LKGB.
-
-        Returns:
-            The build id of fetch_cvd.
-        """
-        # TODO(b/297085994): currently returning hardcoded values
-        # For more information, please check the BUILD_ID constant definition
-        # comment section
-        return self.FETCHER_BUILD_ID_ARM if is_arm_version else self.FETCHER_BUILD_ID
-
     @staticmethod
     # pylint: disable=broad-except
     def GetFetchCertArg(certification_file):
