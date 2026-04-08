@@ -23,6 +23,7 @@ import logging
 import os
 import ssl
 import stat
+import urllib.request
 
 import apiclient
 
@@ -74,7 +75,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
                          build_id,
                          resource_id,
                          local_dest):
-        """Get Android build attempt information.
+        """Download artifact to the given destination.
 
         Args:
             build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
@@ -83,22 +84,20 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             local_dest: A local path where the artifact should be stored.
                         e.g. "/tmp/avd-system.tar.gz"
         """
-        api = self.service.buildartifact().get_media(
-            buildId=build_id,
-            target=build_target,
-            attemptId=self.DEFAULT_ATTEMPT_ID,
-            resourceId=resource_id)
         logger.info("Downloading artifact: target: %s, build_id: %s, "
                     "resource_id: %s, dest: %s", build_target, build_id,
                     resource_id, local_dest)
         try:
-            with io.FileIO(local_dest, mode="wb") as fh:
-                downloader = apiclient.http.MediaIoBaseDownload(
-                    fh, api, chunksize=self.DEFAULT_CHUNK_SIZE)
-                done = False
-                while not done:
-                    _, done = downloader.next_chunk()
-            logger.info("Downloaded artifact: %s", local_dest)
+            url = self.V4_BUILD_API_URL + f"/builds/{build_id}/{build_target}/attempts/latest/artifacts/{resource_id}/url"
+            response, content = self.http.request(url)
+            response_json = json.loads(content.decode("utf-8"))
+            if response.status >= 400:
+                raise errors.DriverError(f"Failed to get a successful response from API for id({build_id}), target({build_target}), and artifact({resource_id})")
+            # from the API docs: the signed URL will not require any
+            #   permissions and works for up to five minutes after retrieval
+            # that limit does not include download time
+            local_filename, _ = urllib.request.urlretrieve(response_json["signedUrl"], filename=local_dest)
+            logger.info("Downloaded artifact: %s", local_filename)
         except (OSError, apiclient.errors.HttpError) as e:
             logger.error("Downloading artifact failed: %s", str(e))
             raise errors.DriverError(str(e))

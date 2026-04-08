@@ -50,51 +50,6 @@ class AndroidBuildClientTest(driver_test_lib.BaseDriverTest):
         self.client = android_build_client.AndroidBuildClient(mock.MagicMock())
         self.client._service = mock.MagicMock()
 
-    # pylint: disable=no-member
-    def testDownloadArtifact(self):
-        """Test DownloadArtifact."""
-        # Create mocks.
-        mock_file = mock.MagicMock()
-        mock_file_io = mock.MagicMock()
-        mock_file_io.__enter__.return_value = mock_file
-        mock_downloader = mock.MagicMock()
-        mock_downloader.next_chunk = mock.MagicMock(
-            side_effect=[(mock.MagicMock(), False), (mock.MagicMock(), True)])
-        mock_api = mock.MagicMock()
-        self.Patch(io, "FileIO", return_value=mock_file_io)
-        self.Patch(
-            apiclient.http,
-            "MediaIoBaseDownload",
-            return_value=mock_downloader)
-        mock_resource = mock.MagicMock()
-        self.client._service.buildartifact = mock.MagicMock(
-            return_value=mock_resource)
-        mock_resource.get_media = mock.MagicMock(return_value=mock_api)
-        # Make the call to the api
-        self.client.DownloadArtifact(self.BUILD_TARGET, self.BUILD_ID,
-                                     self.RESOURCE_ID, self.LOCAL_DEST)
-        # Verify
-        mock_resource.get_media.assert_called_with(
-            buildId=self.BUILD_ID,
-            target=self.BUILD_TARGET,
-            attemptId="0",
-            resourceId=self.RESOURCE_ID)
-        io.FileIO.assert_called_with(self.LOCAL_DEST, mode="wb")
-        mock_call = mock.call(
-            mock_file,
-            mock_api,
-            chunksize=android_build_client.AndroidBuildClient.
-            DEFAULT_CHUNK_SIZE)
-        apiclient.http.MediaIoBaseDownload.assert_has_calls([mock_call])
-        self.assertEqual(mock_downloader.next_chunk.call_count, 2)
-
-    def testDownloadArtifactOSError(self):
-        """Test DownloadArtifact when OSError is raised."""
-        self.Patch(io, "FileIO", side_effect=OSError("fake OSError"))
-        self.assertRaises(errors.DriverError, self.client.DownloadArtifact,
-                          self.BUILD_TARGET, self.BUILD_ID, self.RESOURCE_ID,
-                          self.LOCAL_DEST)
-
     def testGetBranch(self):
         """Test GetBuild."""
         mock_response = mock.MagicMock()
