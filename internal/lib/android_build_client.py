@@ -73,8 +73,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
                          build_target,
                          build_id,
                          resource_id,
-                         local_dest,
-                         attempt_id=None):
+                         local_dest):
         """Get Android build attempt information.
 
         Args:
@@ -83,13 +82,11 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             resource_id: Id of the resource, e.g "avd-system.tar.gz".
             local_dest: A local path where the artifact should be stored.
                         e.g. "/tmp/avd-system.tar.gz"
-            attempt_id: String, attempt id, will default to DEFAULT_ATTEMPT_ID.
         """
-        attempt_id = attempt_id or self.DEFAULT_ATTEMPT_ID
         api = self.service.buildartifact().get_media(
             buildId=build_id,
             target=build_target,
-            attemptId=attempt_id,
+            attemptId=self.DEFAULT_ATTEMPT_ID,
             resourceId=resource_id)
         logger.info("Downloading artifact: target: %s, build_id: %s, "
                     "resource_id: %s, dest: %s", build_target, build_id,
