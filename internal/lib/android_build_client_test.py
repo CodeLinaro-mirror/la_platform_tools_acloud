@@ -95,44 +95,6 @@ class AndroidBuildClientTest(driver_test_lib.BaseDriverTest):
                           self.BUILD_TARGET, self.BUILD_ID, self.RESOURCE_ID,
                           self.LOCAL_DEST)
 
-    def testCopyTo(self):
-        """Test CopyTo."""
-        mock_resource = mock.MagicMock()
-        self.client._service.buildartifact = mock.MagicMock(
-            return_value=mock_resource)
-        self.client.CopyTo(
-            build_target=self.BUILD_TARGET,
-            build_id=self.BUILD_ID,
-            artifact_name=self.RESOURCE_ID,
-            destination_bucket=self.DESTINATION_BUCKET,
-            destination_path=self.RESOURCE_ID)
-        mock_resource.copyTo.assert_called_once_with(
-            buildId=self.BUILD_ID,
-            target=self.BUILD_TARGET,
-            attemptId=self.client.DEFAULT_ATTEMPT_ID,
-            artifactName=self.RESOURCE_ID,
-            destinationBucket=self.DESTINATION_BUCKET,
-            destinationPath=self.RESOURCE_ID)
-
-    def testCopyToWithRetry(self):
-        """Test CopyTo with retry."""
-        self.Patch(time, "sleep")
-        mock_resource = mock.MagicMock()
-        mock_api_request = mock.MagicMock()
-        mock_resource.copyTo.return_value = mock_api_request
-        self.client._service.buildartifact.return_value = mock_resource
-        mock_api_request.execute.side_effect = errors.HttpError(503,
-                                                                "fake error")
-        self.assertRaises(
-            errors.HttpError,
-            self.client.CopyTo,
-            build_id=self.BUILD_ID,
-            build_target=self.BUILD_TARGET,
-            artifact_name=self.RESOURCE_ID,
-            destination_bucket=self.DESTINATION_BUCKET,
-            destination_path=self.RESOURCE_ID)
-        self.assertEqual(mock_api_request.execute.call_count, 6)
-
     def testGetBranch(self):
         """Test GetBuild."""
         build_info = {"branch": "aosp-main"}

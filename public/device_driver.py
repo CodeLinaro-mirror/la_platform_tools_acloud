@@ -30,6 +30,7 @@ TODO: The following APIs have not been implemented
 from __future__ import print_function
 import logging
 import os
+import tempfile
 
 from acloud import errors
 from acloud.public import avd
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 MAX_BATCH_CLEANUP_COUNT = 100
 
 _SSH_USER = "root"
+_TEMP_PREFIX = "acloud_remote_host"
 
 
 # pylint: disable=invalid-name
@@ -83,12 +85,15 @@ class AndroidVirtualDevicePool():
                     "build_target %s", build_id, build_target)
         disk_image_id = utils.GenerateUniqueName(
             suffix=self._cfg.disk_image_name)
-        self._build_client.CopyTo(
-            build_target,
-            build_id,
-            artifact_name=self._cfg.disk_image_name,
-            destination_bucket=self._cfg.storage_bucket_name,
-            destination_path=disk_image_id)
+
+        temp_dir = tempfile.mkdtemp(prefix=_TEMP_PREFIX)
+        temp_name = os.path.join(temp_dir, self._cfg.disk_image_name)
+        try:
+            self._build_client.DownloadArtifact(build_target, build_id, self._cfg.disk_image_name, temp_name)
+            self._storage_client.Upload(temp_name, self._cfg.storage_bucket_name, disk_image_id, "application/x-tar")
+        except Exception as e:
+            raise errors.HttpError(0, f"Potentially need to grant android build team's service account write access to the bucket {self._cfg.storage_bucket_name}.  Original error: {str(e)}") from e
+
         disk_image_url = self._storage_client.GetUrl(
             self._cfg.storage_bucket_name, disk_image_id)
         try:
