@@ -97,17 +97,12 @@ class AndroidBuildClientTest(driver_test_lib.BaseDriverTest):
 
     def testGetBranch(self):
         """Test GetBuild."""
-        build_info = {"branch": "aosp-main"}
-        mock_api = mock.MagicMock()
-        mock_build = mock.MagicMock()
-        mock_build.get.return_value = mock_api
-        self.client._service.build = mock.MagicMock(return_value=mock_build)
-        mock_api.execute = mock.MagicMock(return_value=build_info)
+        mock_response = mock.MagicMock()
+        mock_response.status = 200
+        mock_content = f"{{\"build\":{{\"branch\":\"{self.BUILD_BRANCH}\"}}}}".encode()
+        self.client.http.request = mock.MagicMock(return_value=(mock_response, mock_content))
         branch = self.client.GetBranch(self.BUILD_TARGET, self.BUILD_ID)
-        mock_build.get.assert_called_once_with(
-            target=self.BUILD_TARGET,
-            buildId=self.BUILD_ID)
-        self.assertEqual(branch, build_info["branch"])
+        self.assertEqual(branch, self.BUILD_BRANCH)
 
     def testGetLKGB(self):
         """Test GetLKGB."""

@@ -263,6 +263,25 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             return self.ProcessBuild(kernel_build_info)
         return None
 
+    def _GetBuildJson(self, build_id, build_target):
+        """Retrieves the JSON details for the build specified by the ID and target.
+
+        Args:
+            build_id: Build ID, a string, e.g. "2263051", "P2804227"
+            build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
+
+        Returns:
+            Python object based on the JSON returned from the Build API.
+        """
+        url = self.V4_BUILD_API_URL + f"/builds/{build_id}/{build_target}"
+        response, content = self.http.request(url)
+        response_json = json.loads(content.decode("utf-8"))
+        if response.status < 400:
+            logger.info("Getting Build JSON build API response: %s", response_json)
+        else:
+            raise errors.GetBuildJsonError(f"Failed to get a successful response from API for id({build_id}) and target({build_target})")
+        return response_json["build"] if "build" in response_json else dict()
+
     def GetBranch(self, build_target, build_id):
         """Derives branch name.
 
@@ -273,9 +292,8 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Returns:
             A string, the name of the branch
         """
-        api = self.service.build().get(buildId=build_id, target=build_target)
-        build = self.Execute(api)
-        return build.get("branch", "")
+        build_json = self._GetBuildJson(build_id, build_target)
+        return build_json["branch"] if "branch" in build_json else ""
 
     def GetLKGB(self, build_target, build_branch):
         """Get latest successful build id.
@@ -314,8 +332,11 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Returns:
             A boolean signaling if the build is valid and completed.
         """
-        request = self.service.build().get(buildId=build_id, target=target)
-        return (self.Execute(request) or {}).get("buildAttemptStatus") == "complete"
+        try:
+            build_json = self._GetBuildJson(build_id, target)
+        except:
+            return False
+        return build_json["buildAttemptStatus"] == self.BUILD_STATUS_COMPLETE if "buildAttemptStatus" in build_json else False
 
     def GetBuildInfo(self, build_target, build_id, branch):
         """Get build info namedtuple.

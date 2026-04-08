@@ -175,6 +175,10 @@ class GetBuildIDError(CreateError):
     """Can't get build id from Android Build."""
 
 
+class GetBuildJsonError(CreateError):
+    """Can't get build JSON from Android Build."""
+
+
 class NotSupportedHWPropertyError(CreateError):
     """An error to wrap a non-supported property issue."""
 
