@@ -353,7 +353,7 @@ class RemoteHostDeviceFactory(base_device_factory.BaseDeviceFactory):
 
         # Android boolean parsing does not recognize capitalized True/False as valid
         lowercase_enable_value = str(self._avd_spec.enable_fetch_local_caching).lower()
-        fetch_cvd_args = self._avd_spec.fetch_cvd_wrapper.split(',') + [
+        fetch_cvd_args = [f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"] + self._avd_spec.fetch_cvd_wrapper.split(',') + [
             f"-fetch_cvd_path={constants.CMD_CVD_FETCH[0]}",
             constants.CMD_CVD_FETCH[1],
             f"-target_directory={self._GetArtifactPath()}",
@@ -382,7 +382,8 @@ class RemoteHostDeviceFactory(base_device_factory.BaseDeviceFactory):
             self._avd_spec.ota_build_info,
             self._avd_spec.host_package_build_info)
 
-        fetch_cvd_args = list(constants.CMD_CVD_FETCH)
+        # Downloading artifacts on remote host
+        fetch_cvd_args = [f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"] + list(constants.CMD_CVD_FETCH)
         # Android boolean parsing does not recognize capitalized True/False as valid
         lowercase_enable_value = str(self._avd_spec.enable_fetch_local_caching).lower()
         fetch_cvd_args.extend([f"-target_directory={self._GetArtifactPath()}",
@@ -447,8 +448,10 @@ class RemoteHostDeviceFactory(base_device_factory.BaseDeviceFactory):
                                f"-enable_caching={lowercase_enable_value}"])
         fetch_cvd_args.extend(fetch_cvd_build_args)
         logger.debug("Download images command: %s", fetch_cvd_args)
+        cvd_env = os.environ.copy()
+        cvd_env[constants.ENV_CVD_INVOKER] = constants.CVD_INVOKER_ACLOUD
         try:
-            subprocess.check_call(fetch_cvd_args)
+            subprocess.check_call(fetch_cvd_args, env=cvd_env)
         except subprocess.CalledProcessError as e:
             raise errors.GetRemoteImageError(f"Fails to download images: {e}")
 

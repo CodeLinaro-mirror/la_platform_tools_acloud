@@ -322,7 +322,7 @@ class RemoteHostDeviceFactoryTest(driver_test_lib.BaseDriverTest):
                          r"^tar -cf - --lzop -S -C \S+ fetch_cvd \| "
                          r"/mock/ssh -- tar -xf - --lzop -S -C acloud_cf_1$")
         self.assertRegex(mock_ssh.ShellCmdWithRetry.call_args_list[1][0][0],
-                         r"^/mock/ssh -- cvd fetch "
+                         r"^/mock/ssh -- CVD_INVOKER=acloud cvd fetch "
                          r"-target_directory=acloud_cf_1 "
                          r"-credential_source=acloud_cf_1/credential_key.json "
                          r"-enable_caching=false "
@@ -377,7 +377,7 @@ class RemoteHostDeviceFactoryTest(driver_test_lib.BaseDriverTest):
                          r"^tar -cf - --lzop -S -C \S+ fetch_cvd \| "
                          r"/mock/ssh -- tar -xf - --lzop -S -C acloud_cf_1$")
         self.assertRegex(mock_ssh.ShellCmdWithRetry.call_args_list[1][0][0],
-                         r"^/mock/ssh -- "
+                         r"^/mock/ssh -- CVD_INVOKER=acloud "
                          r"GOOGLE_APPLICATION_CREDENTIALS=/fake_key.json "
                          r"CACHE_CONFIG=/home/shared/cache.properties "
                          r"java -jar /home/shared/FetchCvdWrapper.jar "

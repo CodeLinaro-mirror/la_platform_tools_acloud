@@ -763,10 +763,13 @@ class LocalImageLocalInstance(base_avd_create.BaseAVDCreate):
             return
 
         cmd = cvd_path + _CMD_CVD_VERSION
+        cvd_env = os.environ.copy()
+        cvd_env[constants.ENV_CVD_INVOKER] = constants.CVD_INVOKER_ACLOUD
         try:
             proc = subprocess.run(cmd, shell=True, text=True,
                                   capture_output=True, timeout=5,
-                                  check=False, cwd=host_bins_path)
+                                  check=False, cwd=host_bins_path,
+                                  env=cvd_env)
             logger.info("`%s` returned %d; stdout:\n%s",
                         cmd, proc.returncode, proc.stdout)
             logger.info("`%s` stderr:\n%s", cmd, proc.stderr)
@@ -846,6 +849,7 @@ class LocalImageLocalInstance(base_avd_create.BaseAVDCreate):
             instance.GetLocalInstanceConfigPath(local_instance_id))
         cvd_env[constants.ENV_CVD_ACQUIRE_FILE_LOCK] = "false"
         cvd_env[constants.ENV_LAUNCHED_BY_ACLOUD] = "true"
+        cvd_env[constants.ENV_CVD_INVOKER] = constants.CVD_INVOKER_ACLOUD
         stdout_file = os.path.join(cvd_home_dir, _STDOUT)
         stderr_file = os.path.join(cvd_home_dir, _STDERR)
         # Check the result of launch_cvd command.

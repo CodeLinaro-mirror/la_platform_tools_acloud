@@ -323,7 +323,7 @@ class CvdComputeClient(android_compute_client.AndroidComputeClient):
         """
         self.SetStage(constants.STAGE_ARTIFACT)
         timestart = time.time()
-        cmd = list(constants.CMD_CVD_FETCH) + ["-credential_source=gce"]
+        cmd = [f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"] + list(constants.CMD_CVD_FETCH) + ["-credential_source=gce"]
         fetch_cvd_build_args = self._build_api.GetFetchBuildArgs(
             default_build_info, system_build_info, kernel_build_info,
             boot_build_info, bootloader_build_info, android_efi_loader_build_info,

@@ -252,7 +252,7 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
             {},
             host_package,
         )
-        fetch_cmd = constants.CMD_CVD_FETCH + ["-credential_source=gce"] + fetch_args
+        fetch_cmd = [f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"] + constants.CMD_CVD_FETCH + ["-credential_source=gce"] + fetch_args
         self._SshRun(" ".join(fetch_cmd))
 
     @utils.TimeExecute(function_description="Fetching & Uploading Trusty image")
