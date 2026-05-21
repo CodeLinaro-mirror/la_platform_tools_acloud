@@ -35,13 +35,6 @@ from acloud.internal.lib import utils
 
 logger = logging.getLogger(__name__)
 
-# The BuildInfo namedtuple data structure.
-# It will be the data structure returned by GetBuildInfo method.
-BuildInfo = collections.namedtuple("BuildInfo", [
-    "branch",  # The branch name string
-    "build_id",  # The build id string
-    "build_target",  # The build target string
-    "release_build_id"])  # The release build id string
 _DEFAULT_BRANCH = "aosp-main"
 
 
@@ -339,32 +332,3 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             return False
         return build_json["buildAttemptStatus"] == self.BUILD_STATUS_COMPLETE if "buildAttemptStatus" in build_json else False
 
-    def GetBuildInfo(self, build_target, build_id, branch):
-        """Get build info namedtuple.
-
-        Args:
-          build_target: Target name.
-          build_id: Build id, a string or None, e.g. "2263051", "P2804227"
-                    If None or latest, the last green build id will be
-                    returned.
-          branch: Branch name, a string or None, e.g. git_master. If None, the
-                  returned branch will be searched by given build_id.
-
-        Returns:
-          A build info namedtuple with keys build_target, build_id, branch and
-          gcs_bucket_build_id
-        """
-        if build_id and build_id != self.LATEST:
-            # Get build from build_id and build_target
-            build_json = self._GetBuildJson(build_id, build_target)
-        elif branch:
-            # Get last green build in the branch
-            build_json = self._GetLatestGreenBuildJson(branch, build_target)
-        else:
-            build_json = {}
-
-        build_id = build_json["buildId"] if "buildId" in build_json else None
-        build_target = build_target if build_id else None
-        branch = build_json["branch"] if "branch" in build_json else None
-        release_candidate_name = build_json["releaseCandidateName"] if "releaseCandidateName" in build_json else None
-        return BuildInfo(branch, build_id, build_target, release_candidate_name)
