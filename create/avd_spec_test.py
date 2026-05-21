@@ -217,7 +217,7 @@ class AvdSpecTest(driver_test_lib.BaseDriverTest):
         return_value = "Manifest branch:"
         fake_subprocess.communicate = mock.MagicMock(return_value=(return_value, ''))
         self.Patch(subprocess, "Popen", return_value=fake_subprocess)
-        self.assertEqual(self.AvdSpec._GetBranchFromRepo(), "aosp-main")
+        self.assertEqual(self.AvdSpec._GetBranchFromRepo(), "aosp-android-latest-release")
 
     def testGetBuildBranch(self):
         """Test GetBuildBranch function"""
@@ -250,19 +250,19 @@ class AvdSpecTest(driver_test_lib.BaseDriverTest):
             self.AvdSpec._GetBuildTarget(self.args, branch),
             "gce_x86_64_iot-userdebug")
 
-        branch = "aosp-main"
+        branch = "aosp-android-latest-release"
         self.AvdSpec._flavor = constants.FLAVOR_PHONE
         self.args.avd_type = constants.TYPE_CF
         self.assertEqual(
             self.AvdSpec._GetBuildTarget(self.args, branch),
-            "aosp_cf_x86_64_phone-trunk_staging-userdebug")
+            "aosp_cf_x86_64_only_phone-userdebug")
 
-        branch = "aosp-main"
+        branch = "aosp-android-latest-release"
         self.AvdSpec._flavor = constants.FLAVOR_PHONE
         self.args.avd_type = constants.TYPE_CF
         self.assertEqual(
             self.AvdSpec._GetBuildTarget(self.args, branch),
-            "aosp_cf_x86_64_phone-trunk_staging-userdebug")
+            "aosp_cf_x86_64_only_phone-userdebug")
 
         branch = "git_branch"
         self.AvdSpec._flavor = constants.FLAVOR_PHONE

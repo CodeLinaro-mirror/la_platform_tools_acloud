@@ -77,10 +77,10 @@ target and/or build id (e.g. `--branch my_branch`). Acloud will assume the
 following if they're not specified:
 
 * `--branch`: The branch of the repo you're running the acloud command in, e.g.
-in an aosp repo on the master branch, acloud will infer the aosp-main (aosp-main) branch.
+in an aosp repo on the master branch, acloud will infer the aosp-android-latest-release branch.
 
 * `--build-target`: Defaults to the phone target for cuttlefish (e.g.
-aosp\_cf\_x86\_64\_phone-trunk\_staging-userdebug in aosp-main (aosp-main)).
+aosp\_cf\_x86\_64\_only\_phone-userdebug in aosp-android-latest-release).
 
 * `--build-id`: Default to the Last Known Good Build (LKGB) id for the branch and
 target set from above.

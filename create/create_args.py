@@ -221,14 +221,14 @@ def AddCommonCreateArgs(parser):
         type=str,
         dest="boot_branch",
         required=False,
-        help="Boot image branch, e.g., aosp-gki13-boot-release, aosp-main.")
+        help="Boot image branch, e.g., aosp-gki13-boot-release, aosp-android-latest-release.")
     parser.add_argument(
         "--boot-build-target",
         type=str,
         dest="boot_build_target",
         required=False,
         help="Boot image build target, "
-        "e.g., gki_x86_64-userdebug, aosp_cf_x86_64_phone-trunk_staging-userdebug.")
+        "e.g., gki_x86_64-userdebug, aosp_cf_x86_64_only_phone-userdebug.")
     parser.add_argument(
         "--boot-artifact",
         type=str,
@@ -241,7 +241,7 @@ def AddCommonCreateArgs(parser):
         type=str,
         dest="ota_branch",
         required=False,
-        help="'cuttlefish only' OTA tools branch name. e.g. aosp-main")
+        help="'cuttlefish only' OTA tools branch name. e.g. aosp-android-latest-release")
     parser.add_argument(
         "--ota-build-id",
         type=str,
@@ -261,7 +261,7 @@ def AddCommonCreateArgs(parser):
         dest="host_package_branch",
         required=False,
         help="'cuttlefish and trusty only' Host package branch name. e.g. "
-        "aosp-main")
+        "aosp-android-latest-release")
     parser.add_argument(
         "--host-package-build-id", "--host_package_build_id",
         type=str,

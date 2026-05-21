@@ -35,7 +35,7 @@ from acloud.internal.lib import utils
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_BRANCH = "aosp-main"
+_DEFAULT_BRANCH = "aosp-android-latest-release"
 
 
 class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
@@ -134,7 +134,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         {
             constants.BUILD_ID: "2263051",
             constants.BUILD_TARGET: "aosp_cf_x86_64_phone-trunk_staging-userdebug",
-            constants.BUILD_BRANCH: "aosp-main",
+            constants.BUILD_BRANCH: "aosp-android-latest-release",
         }
 
         Args:
@@ -280,7 +280,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         """Retrieves the JSON details for the latest green build available from the given branch and target.
 
         Args:
-            build_branch: String, git branch name, e.g. "aosp-main"
+            build_branch: String, git branch name, e.g. "aosp-android-latest-release"
             build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
 
         Returns:
@@ -305,7 +305,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
 
         Args:
             build_target: String, target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
-            build_branch: String, git branch name, e.g. "aosp-main"
+            build_branch: String, git branch name, e.g. "aosp-android-latest-release"
 
         Returns:
             A string, string of build id number.

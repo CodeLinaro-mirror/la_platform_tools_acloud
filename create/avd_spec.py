@@ -66,17 +66,16 @@ _COMMAND_GIT_REMOTE = ["git", "remote"]
 
 # The branch prefix is necessary for the Android Build system to know what we're
 # talking about. For instance, on an aosp remote repo in the main branch,
-# Android Build will recognize it as aosp-main.
+# Android Build will recognize it as aosp-android-latest-release.
 _BRANCH_PREFIX = {"aosp": "aosp-"}
 _DEFAULT_BRANCH_PREFIX = "git_"
-_DEFAULT_BRANCH = "aosp-main"
+_DEFAULT_BRANCH = "aosp-android-latest-release"
 
 # The target prefix is needed to help concoct the lunch target name given a
 # the branch, avd type and device flavor:
 # aosp, cf and phone -> aosp_cf_x86_phone.
 _BRANCH_TARGET_PREFIX = {"aosp": "aosp_"}
-_BRANCH_TARGET_TRUNK_STAGEING = {"aosp-main": "-trunk_staging",
-                                 "git_main": "-trunk_staging"}
+_BRANCH_TARGET_TRUNK_STAGEING = {"git_main": "-trunk_staging"}
 
 
 def EscapeAnsi(line):
@@ -770,10 +769,10 @@ class AVDSpec():
         """Get branch information from command "repo info".
 
         If branch can't get from "repo info", it will be set as default branch
-        "aosp-main".
+        "aosp-android-latest-release".
 
         Returns:
-            branch: String, git branch name. e.g. "aosp-main"
+            branch: String, git branch name. e.g. "aosp-android-latest-release"
         """
         branch = None
         # TODO(149460014): Migrate acloud to py3, then remove this
@@ -819,10 +818,13 @@ class AVDSpec():
             build_target: String, name of build target.
         """
         branch_prefix = re.split("-|_", branch)[0]
+        flavor = self._flavor
+        if branch == "aosp-android-latest-release" and flavor == constants.FLAVOR_PHONE:
+            flavor = "only_phone"
         return "%s%s_%s_%s%s-%s" % (
             _BRANCH_TARGET_PREFIX.get(branch_prefix, ""),
             constants.AVD_TYPES_MAPPING[args.avd_type],
-            _DEFAULT_BUILD_BITNESS, self._flavor,
+            _DEFAULT_BUILD_BITNESS, flavor,
             _BRANCH_TARGET_TRUNK_STAGEING.get(branch, ""),
             _DEFAULT_BUILD_TYPE)
 
