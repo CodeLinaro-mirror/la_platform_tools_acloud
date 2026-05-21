@@ -45,10 +45,7 @@ class AndroidBuildClientTest(driver_test_lib.BaseDriverTest):
     def setUp(self):
         """Set up test."""
         super().setUp()
-        self.Patch(android_build_client.AndroidBuildClient,
-                   "InitResourceHandle")
         self.client = android_build_client.AndroidBuildClient(mock.MagicMock())
-        self.client._service = mock.MagicMock()
 
     def testGetBranch(self):
         """Test GetBuild."""

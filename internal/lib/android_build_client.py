@@ -48,9 +48,7 @@ _DEFAULT_BRANCH = "aosp-main"
 class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
     """Client that manages Android Build."""
 
-    # API settings, used by BaseCloudApiClient.
     API_NAME = "androidbuildinternal"
-    API_VERSION = "v2beta1"
     SCOPE = "https://www.googleapis.com/auth/androidbuild.internal"
 
     # other variables.
@@ -68,6 +66,11 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
     MAX_RETRY = 3
     RETRY_SLEEP_SECS = 3
     V4_BUILD_API_URL = "https://androidbuild-pa.googleapis.com/v4"
+
+    @classmethod
+    def InitResourceHandle(cls, http_auth):
+        """Override parent method to bypass discovery service initialization."""
+        return None
 
     # pylint: disable=invalid-name
     def DownloadArtifact(self,
