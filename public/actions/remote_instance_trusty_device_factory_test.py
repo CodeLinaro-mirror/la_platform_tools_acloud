@@ -148,7 +148,7 @@ class RemoteInstanceDeviceFactoryTest(driver_test_lib.BaseDriverTest):
         mock_ssh.Run.assert_has_calls(
             [
                 mock.call(
-                    shlex.quote("cvd fetch -credential_source=gce "
+                    shlex.quote("CVD_INVOKER=acloud cvd fetch -credential_source=gce "
                     "-default_build=default_build_id/default_target "
                     "-kernel_build=kernel_build_id/kernel_target "
                     "-host_package_build=default_build_id/default_target"

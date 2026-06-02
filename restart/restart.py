@@ -74,7 +74,7 @@ def RestartDevice(ssh, instance_id):
         ssh: Ssh object.
         instance_id: Integer of the instance id.
     """
-    ssh_command = "./bin/restart_cvd --instance_num=%d" % (instance_id)
+    ssh_command = f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD} ./bin/restart_cvd --instance_num={instance_id}"
     try:
         ssh.Run(ssh_command)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired,

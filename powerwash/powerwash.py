@@ -71,9 +71,9 @@ def PowerwashDevice(ssh, instance_id):
             used_cvd_create = True
         powerwash_cmd = ""
         if used_cvd_create:
-            powerwash_cmd = f"cvd -group_name cvd_1 --instance_name {instance_id} powerwash"
+            powerwash_cmd = f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD} cvd -group_name cvd_1 --instance_name {instance_id} powerwash"
         else:
-            powerwash_cmd = f"./bin/powerwash_cvd --instance_num={instance_id}"
+            powerwash_cmd = f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD} ./bin/powerwash_cvd --instance_num={instance_id}"
         logger.debug("powerwash: command: %s", powerwash_cmd)
         ssh.Run(powerwash_cmd)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired,

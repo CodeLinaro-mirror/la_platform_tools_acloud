@@ -578,6 +578,7 @@ class LocalInstance(Instance):
         cvd_env[constants.ENV_CUTTLEFISH_CONFIG_FILE] = self._cf_runtime_cfg.config_path
         cvd_env[constants.ENV_CVD_HOME] = self._instance_home
         cvd_env[constants.ENV_CUTTLEFISH_INSTANCE] = str(self._local_instance_id)
+        cvd_env[constants.ENV_CVD_INVOKER] = constants.CVD_INVOKER_ACLOUD
         return cvd_env
 
     def _GetDevidInfoFromCvdStatus(self):

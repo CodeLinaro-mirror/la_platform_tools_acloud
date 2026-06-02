@@ -150,8 +150,10 @@ def DownloadAndProcessImageFiles(avd_spec):
         if not setup_common.PackageInstalled(constants.CUTTLEFISH_COMMOM_PKG):
             raise errors.NoCuttlefishCommonInstalled(
                 "cuttlefish-common package is required to run cvd fetch")
+        cvd_env = os.environ.copy()
+        cvd_env[constants.ENV_CVD_INVOKER] = constants.CVD_INVOKER_ACLOUD
         try:
-            subprocess.check_call(fetch_cvd_args)
+            subprocess.check_call(fetch_cvd_args, env=cvd_env)
         except subprocess.CalledProcessError as e:
             raise errors.GetRemoteImageError(f"Fails to download images: {e}")
 

@@ -598,7 +598,7 @@ def CleanUpRemoteCvd(ssh_obj, remote_dir, raise_error):
     _DeleteRemoteImageDirLink(ssh_obj, remote_dir)
     home = remote_path.join("$HOME", remote_dir)
     stop_cvd_path = remote_path.join(remote_dir, "bin", "stop_cvd")
-    stop_cvd_cmd = f"'HOME={home} {stop_cvd_path}'"
+    stop_cvd_cmd = f"'HOME={home} {constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD} {stop_cvd_path}'"
     if raise_error:
         ssh_obj.Run(stop_cvd_cmd)
     else:
@@ -929,9 +929,12 @@ def GetRemoteLaunchCvdCmd(remote_dir, avd_spec, config, extra_args):
             logger.debug("launch cvd arg: %s, removing %s", arg, _LAUNCH_ARG_USE_LAUNCH_CVD)
             arg = arg.replace(_LAUNCH_ARG_USE_LAUNCH_CVD, "")
             launch_cvd_args[i] = arg
-    cmd = ["HOME=" + remote_path.join("$HOME", remote_dir)]
+    cmd = [
+        "HOME=" + remote_path.join("$HOME", remote_dir),
+        f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}",
+    ]
     if use_cvd_create:
-        cmd.extend(["cvd", "create"])
+        cmd.extend([constants.CMD_CVD, "create"])
     else:
         cmd.extend([remote_path.join(remote_dir, "bin", "launch_cvd"), "-daemon"])
     logger.debug("extra_args: %s", extra_args)
@@ -955,7 +958,11 @@ def _SymlinkDirsForCvdCreate(ssh_obj):
         ssh_obj: An Ssh object.
     """
     try:
-        cvd_version = ssh_obj.Run("'cvd version'", 30, retry=0)
+        cvd_version = ssh_obj.Run(
+            f"'{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD} {constants.CMD_CVD} version'",
+            30,
+            retry=0,
+        )
         logger.debug("cvd version: %s", cvd_version)
         # cvd fleet output example
         # {
@@ -982,7 +989,10 @@ def _SymlinkDirsForCvdCreate(ssh_obj):
         #     }
         #   ]
         # }
-        cmd = "cvd fleet 2>/dev/null"
+        cmd = (
+            f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"
+            f" {constants.CMD_CVD} fleet 2>/dev/null"
+        )
         cvd_fleet_str = ssh_obj.Run(f"'{cmd}'", 30, retry=0)
         logger.debug("cvd fleet output:\n\n%s\n\n", cvd_fleet_str)
         cvd_fleet = json.loads(cvd_fleet_str)
