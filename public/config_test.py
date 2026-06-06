@@ -100,7 +100,7 @@ device_default_orientation_map {
 }
 
 valid_branch_and_min_build_id {
-    key: "aosp-main"
+    key: "aosp-android-latest-release"
     value: 0
 }
 
@@ -233,14 +233,14 @@ common_hw_property_map {
             {"nexus5": "portrait"})
         self.assertEqual(
             dict(cfg.valid_branch_and_min_build_id.items()),
-            {"aosp-main": 0})
+            {"aosp-android-latest-release": 0})
         self.assertEqual(cfg.default_usr_cfg.stable_host_image_name,
                          "fake_stable_host_image_name")
         self.assertEqual(cfg.default_usr_cfg.stable_host_image_project,
                          "fake_stable_host_image_project")
         self.assertEqual(cfg.kernel_build_target, "kernel")
 
-        # Emulator related
+        # Emulator related - all deprecated
         self.assertEqual(cfg.default_usr_cfg.stable_goldfish_host_image_name,
                          "fake_stable_goldfish_host_image_name")
         self.assertEqual(cfg.default_usr_cfg.stable_goldfish_host_image_project,

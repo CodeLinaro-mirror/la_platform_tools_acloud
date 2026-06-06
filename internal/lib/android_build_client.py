@@ -23,6 +23,7 @@ import logging
 import os
 import ssl
 import stat
+import urllib.request
 
 import apiclient
 
@@ -34,22 +35,13 @@ from acloud.internal.lib import utils
 
 logger = logging.getLogger(__name__)
 
-# The BuildInfo namedtuple data structure.
-# It will be the data structure returned by GetBuildInfo method.
-BuildInfo = collections.namedtuple("BuildInfo", [
-    "branch",  # The branch name string
-    "build_id",  # The build id string
-    "build_target",  # The build target string
-    "release_build_id"])  # The release build id string
-_DEFAULT_BRANCH = "aosp-main"
+_DEFAULT_BRANCH = "aosp-android-latest-release"
 
 
 class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
     """Client that manages Android Build."""
 
-    # API settings, used by BaseCloudApiClient.
     API_NAME = "androidbuildinternal"
-    API_VERSION = "v2beta1"
     SCOPE = "https://www.googleapis.com/auth/androidbuild.internal"
 
     # other variables.
@@ -66,19 +58,20 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
     LATEST = "latest"
     MAX_RETRY = 3
     RETRY_SLEEP_SECS = 3
+    V4_BUILD_API_URL = "https://androidbuild-pa.googleapis.com/v4"
 
-    # Message constant
-    COPY_TO_MSG = ("build artifact (target: %s, build_id: %s, "
-                   "artifact: %s, attempt_id: %s) to "
-                   "google storage (bucket: %s, path: %s)")
+    @classmethod
+    def InitResourceHandle(cls, http_auth):
+        """Override parent method to bypass discovery service initialization."""
+        return None
+
     # pylint: disable=invalid-name
     def DownloadArtifact(self,
                          build_target,
                          build_id,
                          resource_id,
-                         local_dest,
-                         attempt_id=None):
-        """Get Android build attempt information.
+                         local_dest):
+        """Download artifact to the given destination.
 
         Args:
             build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
@@ -86,25 +79,21 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             resource_id: Id of the resource, e.g "avd-system.tar.gz".
             local_dest: A local path where the artifact should be stored.
                         e.g. "/tmp/avd-system.tar.gz"
-            attempt_id: String, attempt id, will default to DEFAULT_ATTEMPT_ID.
         """
-        attempt_id = attempt_id or self.DEFAULT_ATTEMPT_ID
-        api = self.service.buildartifact().get_media(
-            buildId=build_id,
-            target=build_target,
-            attemptId=attempt_id,
-            resourceId=resource_id)
         logger.info("Downloading artifact: target: %s, build_id: %s, "
                     "resource_id: %s, dest: %s", build_target, build_id,
                     resource_id, local_dest)
         try:
-            with io.FileIO(local_dest, mode="wb") as fh:
-                downloader = apiclient.http.MediaIoBaseDownload(
-                    fh, api, chunksize=self.DEFAULT_CHUNK_SIZE)
-                done = False
-                while not done:
-                    _, done = downloader.next_chunk()
-            logger.info("Downloaded artifact: %s", local_dest)
+            url = self.V4_BUILD_API_URL + f"/builds/{build_id}/{build_target}/attempts/latest/artifacts/{resource_id}/url"
+            response, content = self.http.request(url)
+            response_json = json.loads(content.decode("utf-8"))
+            if response.status >= 400:
+                raise errors.DriverError(f"Failed to get a successful response from API for id({build_id}), target({build_target}), and artifact({resource_id})")
+            # from the API docs: the signed URL will not require any
+            #   permissions and works for up to five minutes after retrieval
+            # that limit does not include download time
+            local_filename, _ = urllib.request.urlretrieve(response_json["signedUrl"], filename=local_dest)
+            logger.info("Downloaded artifact: %s", local_filename)
         except (OSError, apiclient.errors.HttpError) as e:
             logger.error("Downloading artifact failed: %s", str(e))
             raise errors.DriverError(str(e))
@@ -145,7 +134,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         {
             constants.BUILD_ID: "2263051",
             constants.BUILD_TARGET: "aosp_cf_x86_64_phone-trunk_staging-userdebug",
-            constants.BUILD_BRANCH: "aosp-main",
+            constants.BUILD_BRANCH: "aosp-android-latest-release",
         }
 
         Args:
@@ -195,17 +184,6 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             fetch_cvd_args.append(f"-host_package_build={host_package_build}")
 
         return fetch_cvd_args
-
-    def GetFetcherVersion(self, is_arm_version=False):
-        """Get fetch_cvd build id from LKGB.
-
-        Returns:
-            The build id of fetch_cvd.
-        """
-        # TODO(b/297085994): currently returning hardcoded values
-        # For more information, please check the BUILD_ID constant definition
-        # comment section
-        return self.FETCHER_BUILD_ID_ARM if is_arm_version else self.FETCHER_BUILD_ID
 
     @staticmethod
     # pylint: disable=broad-except
@@ -266,47 +244,24 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             return self.ProcessBuild(kernel_build_info)
         return None
 
-    def CopyTo(self,
-               build_target,
-               build_id,
-               artifact_name,
-               destination_bucket,
-               destination_path,
-               attempt_id=None):
-        """Copy an Android Build artifact to a storage bucket.
+    def _GetBuildJson(self, build_id, build_target):
+        """Retrieves the JSON details for the build specified by the ID and target.
 
         Args:
+            build_id: Build ID, a string, e.g. "2263051", "P2804227"
             build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
-            build_id: Build id, a string, e.g. "2263051", "P2804227"
-            artifact_name: Name of the artifact, e.g "avd-system.tar.gz".
-            destination_bucket: String, a google storage bucket name.
-            destination_path: String, "path/inside/bucket"
-            attempt_id: String, attempt id, will default to DEFAULT_ATTEMPT_ID.
+
+        Returns:
+            Python object based on the JSON returned from the Build API.
         """
-        attempt_id = attempt_id or self.DEFAULT_ATTEMPT_ID
-        copy_msg = "Copying %s" % self.COPY_TO_MSG
-        logger.info(copy_msg, build_target, build_id, artifact_name,
-                    attempt_id, destination_bucket, destination_path)
-        api = self.service.buildartifact().copyTo(
-            buildId=build_id,
-            target=build_target,
-            attemptId=attempt_id,
-            artifactName=artifact_name,
-            destinationBucket=destination_bucket,
-            destinationPath=destination_path)
-        try:
-            self.Execute(api)
-            finish_msg = "Finished copying %s" % self.COPY_TO_MSG
-            logger.info(finish_msg, build_target, build_id, artifact_name,
-                        attempt_id, destination_bucket, destination_path)
-        except errors.HttpError as e:
-            if e.code == 503:
-                if self.NO_ACCESS_ERROR_PATTERN in str(e):
-                    error_msg = "Please grant android build team's service account "
-                    error_msg += "write access to bucket %s. Original error: %s"
-                    error_msg %= (destination_bucket, str(e))
-                    raise errors.HttpError(e.code, message=error_msg)
-            raise
+        url = self.V4_BUILD_API_URL + f"/builds/{build_id}/{build_target}"
+        response, content = self.http.request(url)
+        response_json = json.loads(content.decode("utf-8"))
+        if response.status < 400:
+            logger.info("Getting Build JSON build API response: %s", response_json)
+        else:
+            raise errors.GetBuildJsonError(f"Failed to get a successful response from API for id({build_id}) and target({build_target})")
+        return response_json["build"] if "build" in response_json else dict()
 
     def GetBranch(self, build_target, build_id):
         """Derives branch name.
@@ -318,9 +273,28 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Returns:
             A string, the name of the branch
         """
-        api = self.service.build().get(buildId=build_id, target=build_target)
-        build = self.Execute(api)
-        return build.get("branch", "")
+        build_json = self._GetBuildJson(build_id, build_target)
+        return build_json["branch"] if "branch" in build_json else ""
+
+    def _GetLatestGreenBuildJson(self, build_branch, build_target):
+        """Retrieves the JSON details for the latest green build available from the given branch and target.
+
+        Args:
+            build_branch: String, git branch name, e.g. "aosp-android-latest-release"
+            build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
+
+        Returns:
+            Python object based on the JSON returned from the Build API.
+        """
+        url = self.V4_BUILD_API_URL + f"/builds?buildAttemptStatus={self.BUILD_STATUS_COMPLETE}&buildType={self.BUILD_TYPE_SUBMITTED}&pageSize={self.ONE_RESULT}&successful={self.BUILD_SUCCESSFUL}&branches={build_branch}&targets={build_target}"
+        response, content = self.http.request(url)
+        response_json = json.loads(content.decode("utf-8"))
+        build_json = response_json["builds"][0]
+        if response.status < 400:
+            logger.info("Retrieving LKGB build API response: %s", build_json)
+        else:
+            raise errors.GetBuildJsonError(f"Failed to get a successful response from API for branch({build_branch}) and target({build_target})")
+        return build_json
 
     def GetLKGB(self, build_target, build_branch):
         """Get latest successful build id.
@@ -331,7 +305,7 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
 
         Args:
             build_target: String, target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
-            build_branch: String, git branch name, e.g. "aosp-main"
+            build_branch: String, git branch name, e.g. "aosp-android-latest-release"
 
         Returns:
             A string, string of build id number.
@@ -339,56 +313,22 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
         Raises:
             errors.CreateError: Can't get build id.
         """
-        api = self.service.build().list(
-            branch=build_branch,
-            target=build_target,
-            buildAttemptStatus=self.BUILD_STATUS_COMPLETE,
-            buildType=self.BUILD_TYPE_SUBMITTED,
-            maxResults=self.ONE_RESULT,
-            successful=self.BUILD_SUCCESSFUL)
-        build = self.Execute(api)
-        logger.info("GetLKGB build API response: %s", build)
-        if build:
-            return str(build.get("builds")[0].get("buildId"))
-        raise errors.GetBuildIDError(
-            "No available good builds for branch: %s target: %s"
-            % (build_branch, build_target)
-        )
+        build_json = self._GetLatestGreenBuildJson(build_branch, build_target)
+        return str(build_json["buildId"])
 
-    def GetBuildInfo(self, build_target, build_id, branch):
-        """Get build info namedtuple.
+    def IsBuildSuccessful(self, build_id, target):
+        """Determine if the given build identifiers point to a valid, completed build.
 
         Args:
-          build_target: Target name.
-          build_id: Build id, a string or None, e.g. "2263051", "P2804227"
-                    If None or latest, the last green build id will be
-                    returned.
-          branch: Branch name, a string or None, e.g. git_master. If None, the
-                  returned branch will be searched by given build_id.
+            build_id: build identifier
+            target: build target name
 
         Returns:
-          A build info namedtuple with keys build_target, build_id, branch and
-          gcs_bucket_build_id
+            A boolean signaling if the build is valid and completed.
         """
-        if build_id and build_id != self.LATEST:
-            # Get build from build_id and build_target
-            api = self.service.build().get(buildId=build_id,
-                                           target=build_target)
-            build = self.Execute(api) or {}
-        elif branch:
-            # Get last green build in the branch
-            api = self.service.build().list(
-                branch=branch,
-                target=build_target,
-                successful=True,
-                maxResults=1,
-                buildType="submitted")
-            builds = self.Execute(api).get("builds", [])
-            build = builds[0] if builds else {}
-        else:
-            build = {}
+        try:
+            build_json = self._GetBuildJson(build_id, target)
+        except:
+            return False
+        return build_json["buildAttemptStatus"] == self.BUILD_STATUS_COMPLETE if "buildAttemptStatus" in build_json else False
 
-        build_id = build.get("buildId")
-        build_target = build_target if build_id else None
-        return BuildInfo(build.get("branch"), build_id, build_target,
-                         build.get("releaseCandidateName"))

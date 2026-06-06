@@ -64,22 +64,22 @@ class BaseCloudApiClient():
         Args:
             oauth2_credentials: An oauth2client.OAuth2Credentials instance.
         """
-        self._service = self.InitResourceHandle(oauth2_credentials)
+        self.http = oauth2_credentials.authorize(httplib2.Http())
+        self._service = self.InitResourceHandle(self.http)
 
     @classmethod
-    def InitResourceHandle(cls, oauth2_credentials):
-        """Authenticate and initialize a Resource object.
+    def InitResourceHandle(cls, http_auth):
+        """Initialize a Resource object.
 
-        Authenticate http and create a Resource object with methods
-        for interacting with the service.
+        Use an authenticated Http to create a Resource object with methods for
+        interacting with the service.
 
         Args:
-            oauth2_credentials: An oauth2client.OAuth2Credentials instance.
+            http_auth: An Http instance authorized with Oauth2 credentials.
 
         Returns:
             An apiclient.discovery.Resource object
         """
-        http_auth = oauth2_credentials.authorize(httplib2.Http())
         return utils.RetryExceptionType(
             exception_types=cls.RETRIABLE_AUTH_ERRORS,
             max_retries=cls.RETRY_COUNT,

@@ -307,7 +307,7 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
         cvd_utils.CleanUpRemoteCvd(mock_ssh, "dir", raise_error=True)
         mock_ssh.Run.assert_has_calls([
             mock.call("'readlink -n -e dir/image_dir_link || true'"),
-            mock.call("'HOME=$HOME/dir dir/bin/stop_cvd'"),
+            mock.call("'HOME=$HOME/dir CVD_INVOKER=acloud dir/bin/stop_cvd'"),
             mock.call("'rm -rf dir/*'")])
 
         mock_ssh.reset_mock()
@@ -320,7 +320,7 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
                       "expr $(test -s img_dir.lock && "
                       "cat img_dir.lock || echo 1) - 1 > img_dir.lock || "
                       "rm -rf img_dir img_dir.lock'\"'\"''"),
-            mock.call("'HOME=$HOME/dir dir/bin/stop_cvd'"),
+            mock.call("'HOME=$HOME/dir CVD_INVOKER=acloud dir/bin/stop_cvd'"),
             mock.call("'rm -rf dir/*'")])
 
         mock_ssh.reset_mock()
@@ -336,7 +336,7 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
             subprocess.CalledProcessError(cmd="should ignore", returncode=1),
             None]
         cvd_utils.CleanUpRemoteCvd(mock_ssh, "dir", raise_error=False)
-        mock_ssh.Run.assert_any_call("'HOME=$HOME/dir dir/bin/stop_cvd'",
+        mock_ssh.Run.assert_any_call("'HOME=$HOME/dir CVD_INVOKER=acloud dir/bin/stop_cvd'",
                                      retry=0)
         mock_ssh.Run.assert_any_call("'rm -rf dir/*'")
 
@@ -553,7 +553,7 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
             base_instance_num=0,
             launch_args="")
         expected_cmd = (
-            "HOME=$HOME/dir dir/bin/launch_cvd -daemon "
+            "HOME=$HOME/dir CVD_INVOKER=acloud cvd create "
             "-x_res=1080 -y_res=1920 -dpi=240 "
             "-undefok=report_anonymous_usage_stats,config "
             "-report_anonymous_usage_stats=y")
@@ -583,7 +583,7 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
             base_instance_num=3,
             launch_args="--setupwizard_mode=REQUIRED")
         expected_cmd = (
-            "HOME=$HOME/dir dir/bin/launch_cvd -daemon --extra args "
+            "HOME=$HOME/dir CVD_INVOKER=acloud cvd create --extra args "
             "-data_policy=create_if_missing -blank_data_image_mb=20480 "
             "-config=phone -x_res=1080 -y_res=1920 -dpi=240 "
             "-data_policy=always_create -blank_data_image_mb=10240 "
@@ -598,6 +598,64 @@ class CvdUtilsTest(driver_test_lib.BaseDriverTest):
             "-report_anonymous_usage_stats=y")
         cmd = cvd_utils.GetRemoteLaunchCvdCmd(
             "dir", mock_avd_spec, "phone", ("--extra", "args"))
+        self.assertEqual(cmd, expected_cmd)
+
+    def testGetRemoteLaunchCvdCmdTwoLArg(self):
+        """Test testGetRemoteLaunchCvdCmd."""
+        # Minimum arguments
+        mock_cfg = mock.Mock(extra_data_disk_size_gb=0)
+        hw_property = {
+            constants.HW_X_RES: "1080",
+            constants.HW_Y_RES: "1920",
+            constants.HW_ALIAS_DPI: "240"}
+        mock_avd_spec = mock.Mock(
+            spec=[],
+            cfg=mock_cfg,
+            hw_customize=False,
+            hw_property=hw_property,
+            connect_webrtc=False,
+            connect_vnc=False,
+            openwrt=False,
+            num_avds_per_instance=1,
+            base_instance_num=0,
+            launch_args="--setupwizard_mode=REQUIRED -acloud_only_use_launch_cvd")
+        expected_cmd = (
+            "HOME=$HOME/dir CVD_INVOKER=acloud dir/bin/launch_cvd -daemon "
+            "-x_res=1080 -y_res=1920 -dpi=240 "
+            "--setupwizard_mode=REQUIRED  "
+            "-undefok=report_anonymous_usage_stats,config "
+            "-report_anonymous_usage_stats=y")
+        cmd = cvd_utils.GetRemoteLaunchCvdCmd("dir", mock_avd_spec,
+                                              config=None, extra_args=())
+        self.assertEqual(cmd, expected_cmd)
+
+    def testGetRemoteLaunchCvdCmdOneLArg(self):
+        """Test testGetRemoteLaunchCvdCmd."""
+        # Minimum arguments
+        mock_cfg = mock.Mock(extra_data_disk_size_gb=0)
+        hw_property = {
+            constants.HW_X_RES: "1080",
+            constants.HW_Y_RES: "1920",
+            constants.HW_ALIAS_DPI: "240"}
+        mock_avd_spec = mock.Mock(
+            spec=[],
+            cfg=mock_cfg,
+            hw_customize=False,
+            hw_property=hw_property,
+            connect_webrtc=False,
+            connect_vnc=False,
+            openwrt=False,
+            num_avds_per_instance=1,
+            base_instance_num=0,
+            launch_args="-acloud_only_use_launch_cvd")
+        expected_cmd = (
+            "HOME=$HOME/dir CVD_INVOKER=acloud dir/bin/launch_cvd -daemon "
+            "-x_res=1080 -y_res=1920 -dpi=240 "
+            " "
+            "-undefok=report_anonymous_usage_stats,config "
+            "-report_anonymous_usage_stats=y")
+        cmd = cvd_utils.GetRemoteLaunchCvdCmd("dir", mock_avd_spec,
+                                              config=None, extra_args=())
         self.assertEqual(cmd, expected_cmd)
 
     def testExecuteRemoteLaunchCvd(self):

@@ -34,7 +34,7 @@ class OxygenClient():
         Args:
             build_target: Target name, e.g. "aosp_cf_x86_64_phone-trunk_staging-userdebug"
             build_id: Build ID, a string, e.g. "2263051", "P2804227"
-            build_branch: Build branch, e.g. "aosp-main"
+            build_branch: Build branch, e.g. "aosp-android-latest-release"
             system_build_target: Target name of system build
             system_build_id: Build ID of system build
             kernel_build_target: Target name of kernel build

@@ -166,9 +166,7 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         """
         avd_spec = self._avd_spec
         if avd_spec.image_source == constants.IMAGE_SRC_LOCAL:
-            host_package_artifact = _FindHostPackage(
-                avd_spec.trusty_host_package
-            )
+            host_package_artifact = _FindHostPackage(avd_spec.trusty_host_package)
             cvd_utils.UploadArtifacts(
                 self._ssh,
                 cvd_utils.GCE_BASE_DIR,
@@ -254,7 +252,7 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
             {},
             host_package,
         )
-        fetch_cmd = constants.CMD_CVD_FETCH + ["-credential_source=gce"] + fetch_args
+        fetch_cmd = [f"{constants.ENV_CVD_INVOKER}={constants.CVD_INVOKER_ACLOUD}"] + constants.CMD_CVD_FETCH + ["-credential_source=gce"] + fetch_args
         self._SshRun(" ".join(fetch_cmd))
 
     @utils.TimeExecute(function_description="Fetching & Uploading Trusty image")
@@ -316,6 +314,22 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
                 f"{cvd_utils.GCE_BASE_DIR}/kernel",
             )
 
+    def _GetValidBuildId(self, build_id_list, gki_build_targets):
+        """Get a valid build id for all GKI targets."""
+        build_client = self._compute_client.build_api
+
+        for candidate_build_id in sorted(set(build_id_list)):
+            is_valid = all(
+                build_client.IsBuildSuccessful(candidate_build_id, target) for target in gki_build_targets
+            )
+            if is_valid:
+                logger.debug(
+                    "Found valid build_id %s for all GKI targets.",
+                    candidate_build_id,
+                )
+                return candidate_build_id
+        return None
+
     @utils.TimeExecute(function_description="Fetching & Uploading GKI Artifacts")
     def _FetchAndUploadGKIArtifacts(self):
         """Fetch GKI Build artifacts from the kernel and its dynamic module Targets"""
@@ -366,9 +380,14 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
             ]
             if value is not None
         ]
-        # we use the oldest build_id in the hope that the oldest LKGB
-        # has all the necessary targets
-        build_id = min(build_id_list)
+        build_id = self._GetValidBuildId(
+            build_id_list,
+            ["kernel_aarch64", "kernel_virt_aarch64", "trusty_aarch64"],
+        )
+        if not build_id:
+            raise errors.GetBuildIDError(
+            "Failed to fetch the build ID which contains all GKI builds",
+        )
         def _fetchAndUpload(
             build_target, file_name, dest_dir=None, dest_file_name=None
         ):
@@ -472,6 +491,7 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         # the Trusty QEMU specific modules.load
         self._SshRun(
             "PATH=$(pwd)/bin:$PATH ./bin/replace_ramdisk_modules "
+            f"--depmod=depmod "
             f"--android-ramdisk=ramdisk.img "
             f"--kernel-ramdisk={_KERNEL_STAGING} "
             f"--output-ramdisk=ramdisk.img "
@@ -490,8 +510,8 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         parser = argparse.ArgumentParser(prog="AVD Launch Args")
         parser.add_argument(
             "--extra-linux-args",
-            type=str,
-            default=None,
+            nargs="+",
+            default=[],
             help="Trusty QEMU run.py option\n"
             "allowing to add extra arguments to the linux kernel command line.\n",
         )
@@ -512,6 +532,14 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         # see CVD Launch Args
         # exhaustive list at tools/acloud/internal/lib/cvd_utils.py
         # not yet used by Trusty QEMU run.py
+        for arg_bool in ["acloud_only_use_launch_cvd"]:
+            parser.add_argument(
+                f"-{arg_bool}",
+                action='store_true',
+                default=False,
+                help="CVD specific launch arg\n"
+                "not yet used by Trusty QEMU run.py.\n",
+            )
         for arg_str in ["data_policy", "config"]:
             parser.add_argument(
                 f"-{arg_str}",
@@ -537,7 +565,12 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
                 help="CVD specific launch arg\n"
                 "not yet used by Trusty QEMU run.py.\n",
             )
-        return parser.parse_args(self._avd_spec.launch_args.split())
+        args, unknown = parser.parse_known_args(self._avd_spec.launch_args.split())
+        if unknown:
+            logger.warning(
+                "WARNING UNKNOWN LAUNCH AVD ARGS (DO WE NEED TO HANDLE THEM?): %s", unknown
+            )
+        return args
 
     @utils.TimeExecute(function_description="Starting Trusty")
     def _StartTrusty(self):
@@ -551,8 +584,8 @@ class RemoteInstanceDeviceFactory(gce_device_factory.GCEDeviceFactory):
         )
         # prepare launch args
         launch_args = (
-            f"--extra-linux-args {self._launch_args.extra_linux_args} "
-            if self._launch_args.extra_linux_args
+            f"--extra-linux-args {' '.join(self._launch_args.extra_linux_args)} "
+            if len(self._launch_args.extra_linux_args) > 0
             else ""
         )
         # We use an explicit subshell so we can run this command in the

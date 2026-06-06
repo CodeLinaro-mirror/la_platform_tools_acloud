@@ -100,10 +100,6 @@ class DeviceDriverTest(driver_test_lib.BaseDriverTest):
         # Verify
         report = device_driver.CreateGCETypeAVD(
             cfg, fake_build_target, fake_build_id, avd_spec=self.fake_avd_spec)
-        self.build_client.CopyTo.assert_called_with(
-            fake_build_target, fake_build_id, artifact_name=cfg.disk_image_name,
-            destination_bucket=cfg.storage_bucket_name,
-            destination_path=fake_gs_object)
         self.compute_client.CreateImage.assert_called_with(
             image_name=fake_image, source_uri=fake_gs_url)
         self.compute_client.CreateInstance.assert_called_with(

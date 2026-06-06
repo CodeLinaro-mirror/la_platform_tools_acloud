@@ -66,17 +66,16 @@ _COMMAND_GIT_REMOTE = ["git", "remote"]
 
 # The branch prefix is necessary for the Android Build system to know what we're
 # talking about. For instance, on an aosp remote repo in the main branch,
-# Android Build will recognize it as aosp-main.
+# Android Build will recognize it as aosp-android-latest-release.
 _BRANCH_PREFIX = {"aosp": "aosp-"}
 _DEFAULT_BRANCH_PREFIX = "git_"
-_DEFAULT_BRANCH = "aosp-main"
+_DEFAULT_BRANCH = "aosp-android-latest-release"
 
 # The target prefix is needed to help concoct the lunch target name given a
 # the branch, avd type and device flavor:
 # aosp, cf and phone -> aosp_cf_x86_phone.
 _BRANCH_TARGET_PREFIX = {"aosp": "aosp_"}
-_BRANCH_TARGET_TRUNK_STAGEING = {"aosp-main": "-trunk_staging",
-                                 "git_main": "-trunk_staging"}
+_BRANCH_TARGET_TRUNK_STAGEING = {"git_main": "-trunk_staging"}
 
 
 def EscapeAnsi(line):
@@ -165,10 +164,6 @@ class AVDSpec():
         self._cfg = config.GetAcloudConfig(args)
         # Reporting args.
         self._serial_log_file = None
-        # emulator_* are only used for goldfish avd_type.
-        self._emulator_build_id = None
-        self._emulator_build_target = None
-        self._emulator_zip = None
 
         # Fields only used for cheeps type.
         self._stable_cheeps_host_image_name = None
@@ -240,7 +235,7 @@ class AVDSpec():
         """Process autoconnect.
 
         Only Cuttlefish AVD support 'webrtc' and need to default use 'webrtc'.
-        Other AVD types(goldfish, cheeps..etc.) still keep using ‘vnc’.
+        Other AVD types(cheeps..etc.) still keep using ‘vnc’.
         """
         if self._autoconnect == constants.INS_KEY_WEBRTC:
             if self.avd_type != constants.TYPE_CF:
@@ -394,10 +389,6 @@ class AVDSpec():
         self._openwrt = args.openwrt
         self._use_launch_cvd = args.use_launch_cvd
         self._serial_log_file = args.serial_log_file
-        self._emulator_build_id = args.emulator_build_id
-        self._emulator_build_target = (args.emulator_build_target
-                                       or self._cfg.emulator_build_target)
-        self._emulator_zip = args.emulator_zip
         self._gpu = args.gpu
         self._disk_type = (args.disk_type or self._cfg.disk_type)
         self._base_instance_num = args.base_instance_num
@@ -479,12 +470,6 @@ class AVDSpec():
             self._ProcessFVPLocalImageArgs()
         elif self._avd_type == constants.TYPE_TRUSTY:
             self._ProcessTrustyLocalImageArgs(args.local_image)
-        elif self._avd_type == constants.TYPE_GF:
-            local_image_path = self._GetLocalImagePath(args.local_image)
-            if os.path.isdir(local_image_path):
-                self._local_image_dir = local_image_path
-            else:
-                self._local_image_artifact = local_image_path
         elif self._avd_type == constants.TYPE_GCE:
             self._local_image_artifact = self._GetGceLocalImagePath(
                 args.local_image)
@@ -784,10 +769,10 @@ class AVDSpec():
         """Get branch information from command "repo info".
 
         If branch can't get from "repo info", it will be set as default branch
-        "aosp-main".
+        "aosp-android-latest-release".
 
         Returns:
-            branch: String, git branch name. e.g. "aosp-main"
+            branch: String, git branch name. e.g. "aosp-android-latest-release"
         """
         branch = None
         # TODO(149460014): Migrate acloud to py3, then remove this
@@ -833,10 +818,13 @@ class AVDSpec():
             build_target: String, name of build target.
         """
         branch_prefix = re.split("-|_", branch)[0]
+        flavor = self._flavor
+        if branch == "aosp-android-latest-release" and flavor == constants.FLAVOR_PHONE:
+            flavor = "only_phone"
         return "%s%s_%s_%s%s-%s" % (
             _BRANCH_TARGET_PREFIX.get(branch_prefix, ""),
             constants.AVD_TYPES_MAPPING[args.avd_type],
-            _DEFAULT_BUILD_BITNESS, self._flavor,
+            _DEFAULT_BUILD_BITNESS, flavor,
             _BRANCH_TARGET_TRUNK_STAGEING.get(branch, ""),
             _DEFAULT_BUILD_TYPE)
 
@@ -1061,21 +1049,6 @@ class AVDSpec():
     def gpu(self):
         """Return gpu."""
         return self._gpu
-
-    @property
-    def emulator_build_id(self):
-        """Return emulator_build_id."""
-        return self._emulator_build_id
-
-    @property
-    def emulator_build_target(self):
-        """Return emulator_build_target."""
-        return self._emulator_build_target
-
-    @property
-    def emulator_zip(self):
-        """Return emulator_zip."""
-        return self._emulator_zip
 
     @property
     def client_adb_port(self):
