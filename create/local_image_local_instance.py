@@ -76,7 +76,7 @@ logger = logging.getLogger(__name__)
 
 _SUPER_IMAGE_NAME = "super.img"
 _MIXED_SUPER_IMAGE_NAME = "mixed_super.img"
-_CMD_CVD_START = " start"
+_CMD_CVD_CREATE = " create"
 _CMD_CVD_VERSION = " version"
 _CMD_LAUNCH_CVD_ARGS = (
     " -daemon -config=%s -system_image_dir %s -instance_dir %s "
@@ -630,7 +630,7 @@ class LocalImageLocalInstance(base_avd_create.BaseAVDCreate):
         """
         bin_dir = os.path.join(artifact_paths.host_bins, "bin")
         cvd_path = os.path.join(bin_dir, constants.CMD_CVD)
-        start_cvd_cmd = cvd_path + _CMD_CVD_START
+        start_cvd_cmd = cvd_path + _CMD_CVD_CREATE
         if use_launch_cvd or not os.path.isfile(cvd_path):
             start_cvd_cmd = os.path.join(bin_dir, constants.CMD_LAUNCH_CVD)
         launch_cvd_w_args = start_cvd_cmd + _CMD_LAUNCH_CVD_ARGS % (
@@ -686,7 +686,7 @@ class LocalImageLocalInstance(base_avd_create.BaseAVDCreate):
         if openwrt:
             launch_cvd_w_args = launch_cvd_w_args + _CMD_LAUNCH_CVD_CONSOLE_ARG
 
-        if instance_ids and len(instance_ids) > 1:
+        if instance_ids:
             launch_cvd_w_args = (
                 launch_cvd_w_args +
                 _CMD_LAUNCH_CVD_INSTANCE_NUMS_ARG %
