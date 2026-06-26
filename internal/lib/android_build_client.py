@@ -330,5 +330,5 @@ class AndroidBuildClient(base_cloud_client.BaseCloudApiClient):
             build_json = self._GetBuildJson(build_id, target)
         except:
             return False
-        return build_json["buildAttemptStatus"] == self.BUILD_STATUS_COMPLETE if "buildAttemptStatus" in build_json else False
+        return build_json["buildAttemptStatus"].casefold() == self.BUILD_STATUS_COMPLETE.casefold() if "buildAttemptStatus" in build_json else False
 
